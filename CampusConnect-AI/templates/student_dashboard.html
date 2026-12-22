@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}Student Dashboard{% endblock %}
+{% block page_title %}Student Dashboard{% endblock %}
+
+{% block content %}
+<!-- Hero Greeting -->
+<div class="cc-page-hero mb-4">
+  <div class="row align-items-center g-3">
+    <div class="col-lg-8">
+      <span class="badge bg-white bg-opacity-25 rounded-pill mb-2">{{ student.department }} • Semester {{ student.semester }} • Sec {{ student.section }}</span>
+      <h2 class="h3 fw-bold mb-1">Welcome back, {{ student.full_name }}! 👋</h2>
+      <p class="mb-0 text-white-50">Roll No: <strong class="text-white">{{ student.roll_number }}</strong>{% if student.hostel_resident %} • Hostel Room <strong class="text-white">{{ student.room_number or 'Assigned' }}</strong>{% endif %} • {{ today_name }}</p>
+    </div>
+    <div class="col-lg-4 text-lg-end">
+      <a href="{{ url_for('chatbot_page') }}" class="btn btn-light fw-bold rounded-3 px-4">
+        <i class="bi bi-robot me-1 text-primary"></i> Ask Support AI
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <a href="{{ url_for('fees') }}" class="text-decoration-none text-reset">
+      <div class="cc-card cc-card-hover p-3 h-100 d-flex align-items-center gap-3">
+        <div class="cc-stat-icon cc-icon-amber"><i class="bi bi-wallet2"></i></div>
+        <div>
+          <div class="small cc-muted">Pending Fee Balance</div>
+          <div class="h5 fw-bold mb-0">₹{{ "{:,.0f}".format(pending_balance) }}</div>
+          <div class="small {% if unpaid_count %}text-danger{% else %}text-success{% endif %}">{{ unpaid_count }} item(s) due</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <a href="{{ url_for('timetable') }}" class="text-decoration-none text-reset">
+      <div class="cc-card cc-card-hover p-3 h-100 d-flex align-items-center gap-3">
+        <div class="cc-stat-icon cc-icon-navy"><i class="bi bi-calendar3-week"></i></div>
+        <div>
+          <div class="small cc-muted">Classes Today</div>
+          <div class="h5 fw-bold mb-0">{{ today_classes|length }}</div>
+          <div class="small cc-muted">{{ today_name }}</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <a href="{{ url_for('certificates') }}" class="text-decoration-none text-reset">
+      <div class="cc-card cc-card-hover p-3 h-100 d-flex align-items-center gap-3">
+        <div class="cc-stat-icon cc-icon-green"><i class="bi bi-file-earmark-check"></i></div>
+        <div>
+          <div class="small cc-muted">Pending Certificates</div>
+          <div class="h5 fw-bold mb-0">{{ pending_certs }}</div>
+          <div class="small cc-muted">{{ certs|length }} recent</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <a href="{{ url_for('chatbot_page') }}" class="text-decoration-none text-reset">
+      <div class="cc-card cc-card-hover p-3 h-100 d-flex align-items-center gap-3">
+        <div class="cc-stat-icon cc-icon-purple"><i class="bi bi-chat-dots-fill"></i></div>
+        <div>
+          <div class="small cc-muted">Chatbot Questions</div>
+          <div class="h5 fw-bold mb-0">{{ chat_count }}</div>
+          <div class="small cc-muted">EN / తెలుగు Ready</div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Important Deadline Reminders -->
+  <div class="col-lg-5">
+    <div class="cc-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-bell-fill text-warning me-2"></i>Important Reminders</h3>
+        <a href="{{ url_for('calendar') }}" class="small">Calendar</a>
+      </div>
+      {% if reminders %}
+        <div class="d-grid gap-2">
+          {% for r in reminders %}
+          <a href="{{ r.url }}" class="p-2 px-3 rounded-3 cc-surface-soft border d-flex justify-content-between align-items-center text-decoration-none text-reset">
+            <div>
+              <div class="small fw-semibold">{{ r.title }}</div>
+              <div class="cc-muted" style="font-size:0.74rem;">{{ r.date | fmt_date }}</div>
+            </div>
+            <span class="badge {% if r.badge == 'danger' %}bg-danger-subtle text-danger{% elif r.badge == 'warning' %}bg-warning-subtle text-warning-emphasis{% else %}bg-purple-subtle{% endif %}">{{ r.type }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="small cc-muted">No upcoming deadlines right now.</div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Today's Timetable -->
+  <div class="col-lg-7">
+    <div class="cc-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Today's Timetable ({{ today_name }})</h3>
+        <a href="{{ url_for('timetable') }}" class="small">Full Week</a>
+      </div>
+      {% if today_classes %}
+        <div class="table-responsive">
+          <table class="table cc-table">
+            <thead><tr><th>Time</th><th>Subject</th><th>Faculty</th><th>Room</th></tr></thead>
+            <tbody>
+              {% for c in today_classes %}
+              <tr>
+                <td class="small text-nowrap fw-semibold">{{ c.start_time }}–{{ c.end_time }}</td>
+                <td class="fw-semibold">{{ c.subject }}</td>
+                <td class="small cc-muted">{{ c.faculty }}</td>
+                <td><span class="badge bg-purple-subtle">{{ c.room }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="p-4 text-center cc-surface-soft rounded-3">
+          <i class="bi bi-sun fs-2 text-warning"></i>
+          <div class="fw-semibold mt-2">No classes scheduled for {{ today_name }}!</div>
+          <div class="small cc-muted">Enjoy your day or check Monday's schedule.</div>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Recent Certificate Requests -->
+  <div class="col-lg-6">
+    <div class="cc-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-file-earmark-text text-success me-2"></i>Certificate Requests</h3>
+        <a href="{{ url_for('certificates') }}" class="btn btn-sm btn-cc-outline py-1 px-2">Apply / Track</a>
+      </div>
+      {% if certs %}
+        {% for c in certs %}
+        <div class="d-flex justify-content-between align-items-center py-2 {% if not loop.last %}border-bottom{% endif %}">
+          <div>
+            <div class="fw-semibold small">{{ c.certificate_type }}</div>
+            <div class="cc-muted" style="font-size:0.75rem;"><code>{{ c.tracking_code }}</code> • {{ c.purpose[:42] }}</div>
+          </div>
+          <span class="badge {% if c.status == 'Ready' %}bg-success{% elif c.status == 'Approved' %}bg-primary{% elif c.status == 'Rejected' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ c.status }}</span>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="small cc-muted mb-0">No certificate requests submitted yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Latest Announcements -->
+  <div class="col-lg-6">
+    <div class="cc-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="h6 fw-bold mb-0"><i class="bi bi-megaphone text-primary me-2"></i>Latest Announcements</h3>
+        <a href="{{ url_for('announcements') }}" class="small">View All</a>
+      </div>
+      {% for a in announcements %}
+      <div class="py-2 {% if not loop.last %}border-bottom{% endif %}">
+        <div class="d-flex justify-content-between gap-2">
+          <div class="fw-semibold small">{{ a.title }}</div>
+          <span class="badge {% if a.priority == 'High' %}bg-danger-subtle text-danger{% else %}bg-purple-subtle{% endif %}">{{ a.category }}</span>
+        </div>
+        <div class="small cc-muted text-truncate">{{ a.content }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

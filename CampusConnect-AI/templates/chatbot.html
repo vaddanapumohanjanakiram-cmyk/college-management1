@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}AI Support Chatbot{% endblock %}
+{% block page_title %}Smart Student Support Chatbot (EN / తెలుగు){% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Main Interactive Chat -->
+  <div class="col-lg-8">
+    <div class="chat-window" style="height: 620px;">
+      <div class="chat-header">
+        <div class="d-flex align-items-center gap-2">
+          <img src="{{ url_for('static', filename='img/logo.svg') }}" width="38" height="38" class="rounded-3" alt="Bot">
+          <div>
+            <div class="fw-bold">CampusConnect AI Assistant</div>
+            <div class="d-flex align-items-center gap-2" style="font-size:0.75rem; opacity:0.9;">
+              <span><span class="cc-pulse-dot me-1"></span>Live DB Connected</span>
+              <span>•</span>
+              <span>No Paid API Needed</span>
+            </div>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <select id="fullChatLang" class="form-select form-select-sm border-0 text-white" style="background:rgba(255,255,255,0.18); width:auto;">
+            <option value="auto" class="text-dark">Auto Detect</option>
+            <option value="en" class="text-dark">English</option>
+            <option value="te" class="text-dark">తెలుగు (Telugu)</option>
+          </select>
+          <button id="fullChatClear" type="button" class="btn btn-sm btn-outline-light rounded-3" title="Clear conversation">
+            <i class="bi bi-trash3"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="fullChatMessages" class="chat-messages">
+        <div class="chat-bubble bot">
+          👋 Welcome{% if student %}, <strong>{{ student.full_name }}</strong>{% endif %}! I'm <strong>CampusConnect AI</strong>, available 24/7.
+          <br><br>
+          Ask me anything about <strong>fee deadlines, today's timetable, semester exams, bonafide certificates, hostel rules, holidays, library timings, or contact info</strong> — even with typos or in <strong>తెలుగు</strong>!
+          {% if not student %}
+          <br><br>
+          <em>Tip: <a href="{{ url_for('login') }}">Log in as a student</a> so I can answer personal fee balances and certificate tracking status live.</em>
+          {% endif %}
+          <div class="chat-meta"><span class="badge bg-purple-subtle">Welcome</span></div>
+        </div>
+
+        {% for h in history %}
+        <div class="chat-bubble user">
+          {{ h.user_message }}
+          <div class="text-end opacity-75 mt-1" style="font-size:0.68rem;">{{ h.created_at[11:16] }}</div>
+        </div>
+        <div class="chat-bubble bot">
+          <div class="hist-bot-text">{{ h.bot_response }}</div>
+          <div class="chat-meta">
+            <span class="badge bg-purple-subtle">{{ h.category }}</span>
+            <span class="badge border text-secondary">{{ "తెలుగు" if h.language == "te" else "EN" }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Quick Replies -->
+      <div class="px-3 py-2 border-top d-flex flex-wrap gap-2" id="fullChatChips" style="background:var(--cc-surface);">
+        {% for q in suggested_en[:5] %}
+        <button type="button" class="chat-chip">{{ q }}</button>
+        {% endfor %}
+      </div>
+
+      <div class="chat-input-area">
+        <div class="input-group">
+          <input id="fullChatInput" type="text" class="form-control" placeholder="Type your question in English or తెలుగు (e.g., What is today's timetable?)..." maxlength="500" autofocus>
+          <button id="fullChatSend" class="btn btn-cc-purple px-4" type="button">
+            <i class="bi bi-send-fill me-1"></i> Send
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Smart FAQ Search & Quick Telugu Prompts -->
+  <div class="col-lg-4">
+    <div class="cc-card p-3 mb-3">
+      <h3 class="h6 fw-bold mb-2"><i class="bi bi-translate text-primary me-1"></i>Try in తెలుగు (Telugu)</h3>
+      <div class="d-flex flex-wrap gap-2">
+        {% for q in suggested_te[:4] %}
+        <button type="button" class="chat-chip ask-faq-btn" data-q="{{ q }}">{{ q }}</button>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="cc-card p-3">
+      <h3 class="h6 fw-bold mb-2"><i class="bi bi-search text-primary me-1"></i>Smart FAQ Search</h3>
+      <input id="smartFaqSearch" type="search" class="form-control form-control-sm mb-3" placeholder="Search FAQs (fee, bonafide, library, wifi)...">
+      <div id="smartFaqResults" style="max-height: 390px; overflow-y: auto;">
+        {% for f in faqs %}
+        <div class="p-3 rounded-3 border mb-2 cc-surface-soft">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <span class="fw-semibold small">{{ f.question_en }}</span>
+            <span class="badge bg-purple-subtle">{{ f.category }}</span>
+          </div>
+          <div class="small cc-muted mb-2 hist-bot-text">{{ f.answer_en }}</div>
+          <button type="button" class="btn btn-sm btn-cc-outline py-0 px-2 ask-faq-btn" style="font-size:0.74rem;" data-q="{{ f.question_en }}">
+            <i class="bi bi-chat-dots me-1"></i>Ask in chat
+          </button>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    // Format server-rendered history bubbles safely
+    document.querySelectorAll(".hist-bot-text").forEach((el) => {
+      el.innerHTML = window.ccFormatMessage(el.textContent);
+    });
+  });
+</script>
+{% endblock %}

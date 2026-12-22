@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}My Profile{% endblock %}
+{% block page_title %}Student Profile & Security{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="cc-card p-4 text-center">
+      <div class="cc-avatar mx-auto mb-3" style="width:76px; height:76px; font-size:1.7rem;">{{ user_initials }}</div>
+      <h2 class="h5 fw-bold mb-1">{{ student.full_name }}</h2>
+      <div class="badge bg-purple-subtle mb-2">{{ student.roll_number }}</div>
+      <div class="small cc-muted">{{ student.department }}</div>
+      <div class="small cc-muted">Semester {{ student.semester }} • Section {{ student.section }}</div>
+      <hr>
+      <div class="text-start small">
+        <div class="mb-1"><i class="bi bi-envelope me-2 text-primary"></i>{{ student.email }}</div>
+        <div class="mb-1"><i class="bi bi-telephone me-2 text-primary"></i>{{ student.phone or 'Not added' }}</div>
+        <div><i class="bi bi-building me-2 text-primary"></i>{% if student.hostel_resident %}Hosteller ({{ student.room_number or 'Room TBD' }}){% else %}Day Scholar{% endif %}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="cc-card p-4 mb-4">
+      <h3 class="h6 fw-bold mb-3"><i class="bi bi-pencil-square text-primary me-1"></i>Update Profile Information</h3>
+      <form method="POST" action="{{ url_for('profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="update_profile">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Full Name</label>
+            <input type="text" name="full_name" class="form-control" value="{{ student.full_name }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Phone Number</label>
+            <input type="tel" name="phone" class="form-control" value="{{ student.phone or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Guardian Phone</label>
+            <input type="tel" name="guardian_phone" class="form-control" value="{{ student.guardian_phone or '' }}">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Hostel Resident</label>
+            <select name="hostel_resident" class="form-select">
+              <option value="0" {% if not student.hostel_resident %}selected{% endif %}>No</option>
+              <option value="1" {% if student.hostel_resident %}selected{% endif %}>Yes</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Room No.</label>
+            <input type="text" name="room_number" class="form-control" value="{{ student.room_number or '' }}">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-cc-primary mt-3"><i class="bi bi-check2-circle me-1"></i>Save Changes</button>
+      </form>
+    </div>
+
+    <div class="cc-card p-4">
+      <h3 class="h6 fw-bold mb-3"><i class="bi bi-shield-lock text-primary me-1"></i>Change Password</h3>
+      <form method="POST" action="{{ url_for('profile') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="change_password">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Current Password</label>
+            <input type="password" name="current_password" class="form-control" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">New Password</label>
+            <input type="password" name="new_password" class="form-control" minlength="6" required>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Confirm New</label>
+            <input type="password" name="confirm_password" class="form-control" minlength="6" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-cc-outline mt-3"><i class="bi bi-key me-1"></i>Update Password</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

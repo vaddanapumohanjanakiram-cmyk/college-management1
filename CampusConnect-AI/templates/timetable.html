@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Class Timetable{% endblock %}
+{% block page_title %}Weekly Class Timetable{% endblock %}
+
+{% block content %}
+<div class="cc-card p-3 mb-4">
+  <form method="GET" action="{{ url_for('timetable') }}" class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold mb-1">Department</label>
+      <select name="department" class="form-select form-select-sm">
+        {% for d in departments %}
+        <option value="{{ d }}" {% if selected_dept == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Semester</label>
+      <select name="semester" class="form-select form-select-sm">
+        {% for s in range(1, 9) %}
+        <option value="{{ s }}" {% if selected_sem == s %}selected{% endif %}>Sem {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-6 col-md-2">
+      <label class="form-label small fw-semibold mb-1">Section</label>
+      <select name="section" class="form-select form-select-sm">
+        {% for sec in ['A', 'B', 'C'] %}
+        <option value="{{ sec }}" {% if selected_sec == sec %}selected{% endif %}>Sec {{ sec }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3">
+      <button type="submit" class="btn btn-cc-primary btn-sm w-100"><i class="bi bi-funnel me-1"></i>Load Timetable</button>
+    </div>
+  </form>
+</div>
+
+<div class="row g-3">
+  {% for day in days_order %}
+  <div class="col-12">
+    <div class="cc-card overflow-hidden {% if day == today_name %}border-primary border-2{% endif %}">
+      <div class="px-3 py-2 d-flex justify-content-between align-items-center" style="background: var(--cc-surface-soft); border-bottom: 1px solid var(--cc-border);">
+        <span class="fw-bold">{{ day }}</span>
+        {% if day == today_name %}<span class="badge bg-primary">Today</span>{% endif %}
+      </div>
+      {% if schedule[day] %}
+      <div class="table-responsive">
+        <table class="table cc-table">
+          <thead><tr><th>Period</th><th>Time</th><th>Subject</th><th>Faculty</th><th>Room</th></tr></thead>
+          <tbody>
+            {% for p in schedule[day] %}
+            <tr>
+              <td><span class="badge bg-purple-subtle">P{{ p.period_number }}</span></td>
+              <td class="text-nowrap small fw-semibold">{{ p.start_time }} – {{ p.end_time }}</td>
+              <td class="fw-semibold">{{ p.subject }}</td>
+              <td class="small cc-muted">{{ p.faculty }}</td>
+              <td><code>{{ p.room }}</code></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-3 small cc-muted">No classes listed for {{ day }}.</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

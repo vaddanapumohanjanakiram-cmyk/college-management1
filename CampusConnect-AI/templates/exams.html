@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Examination Schedule{% endblock %}
+{% block page_title %}Examination Schedule{% endblock %}
+
+{% block content %}
+<div class="cc-card p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <div>
+    <h2 class="h6 fw-bold mb-0">Upcoming Semester & Practical Examinations</h2>
+    <div class="small cc-muted">Demo schedule managed by the Examination Cell. Report 20 minutes early with your ID card & hall ticket.</div>
+  </div>
+  <form method="GET" action="{{ url_for('exams') }}" class="d-flex gap-2">
+    <select name="department" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="All" {% if selected_dept == 'All' %}selected{% endif %}>All Departments</option>
+      {% for d in departments %}
+      <option value="{{ d }}" {% if selected_dept == d %}selected{% endif %}>{{ d }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+<div class="cc-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead>
+        <tr><th>Date</th><th>Code</th><th>Subject</th><th>Department</th><th>Type</th><th>Time</th><th>Room</th></tr>
+      </thead>
+      <tbody>
+        {% for e in exams %}
+        <tr>
+          <td class="fw-bold text-nowrap">{{ e.exam_date | fmt_date }}</td>
+          <td><code>{{ e.subject_code }}</code></td>
+          <td class="fw-semibold">{{ e.subject_name }}</td>
+          <td class="small cc-muted">{{ e.department }} (Sem {{ e.semester }})</td>
+          <td><span class="badge {% if 'Lab' in e.exam_type or 'Practical' in e.exam_type %}bg-info-subtle text-info-emphasis{% else %}bg-purple-subtle{% endif %}">{{ e.exam_type }}</span></td>
+          <td class="small text-nowrap">{{ e.start_time }} – {{ e.end_time }}</td>
+          <td><span class="badge bg-light text-dark border">{{ e.room }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center cc-muted py-4">No examination schedules published yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,555 @@
+{% extends "base.html" %}
+{% block title %}Admin Dashboard{% endblock %}
+{% block page_title %}Admin Control Center & Analytics{% endblock %}
+
+{% block content %}
+<!-- Top KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="cc-card p-3 d-flex align-items-center gap-3">
+      <div class="cc-stat-icon cc-icon-navy"><i class="bi bi-people-fill"></i></div>
+      <div>
+        <div class="small cc-muted">Registered Students</div>
+        <div class="h4 fw-bold mb-0">{{ kpis.students }}</div>
+        <div class="small cc-muted">Demo campus total</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cc-card p-3 d-flex align-items-center gap-3">
+      <div class="cc-stat-icon cc-icon-purple"><i class="bi bi-robot"></i></div>
+      <div>
+        <div class="small cc-muted">Chatbot Inquiries</div>
+        <div class="h4 fw-bold mb-0">{{ kpis.chats }}</div>
+        <div class="small text-success">{{ kpis.resolution_rate }}% auto-resolved</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cc-card p-3 d-flex align-items-center gap-3">
+      <div class="cc-stat-icon cc-icon-amber"><i class="bi bi-file-earmark-check"></i></div>
+      <div>
+        <div class="small cc-muted">Pending Certificates</div>
+        <div class="h4 fw-bold mb-0">{{ kpis.pending_certs }}</div>
+        <div class="small text-danger">{{ kpis.unanswered }} unanswered chats</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="cc-card p-3 d-flex align-items-center gap-3">
+      <div class="cc-stat-icon cc-icon-green"><i class="bi bi-clock-history"></i></div>
+      <div>
+        <div class="small cc-muted">Est. Staff Time Saved</div>
+        <div class="h4 fw-bold mb-0">{{ kpis.hours_saved }} hrs</div>
+        <div class="small cc-muted">{{ kpis.minutes_saved }} mins ({{ kpis.minutes_per_chat }}m/chat)*</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Assumption Note -->
+<div class="alert alert-info py-2 px-3 small rounded-3 mb-3">
+  <i class="bi bi-info-circle-fill me-1"></i>
+  <strong>*Analytics Assumption:</strong> Estimated staff time saved = <code>{{ kpis.answered }} answered chatbot queries × {{ kpis.minutes_per_chat }} min/inquiry</code>
+  (estimated average desk/phone lookup time saved per routine question).
+</div>
+
+<!-- Navigation Tabs -->
+<div class="cc-pills mb-4" role="tablist">
+  {% set tabs = [
+    ('overview', 'bi-bar-chart-line', 'Analytics'),
+    ('faqs', 'bi-patch-question', 'FAQs (' ~ faqs|length ~ ')'),
+    ('unanswered', 'bi-exclamation-diamond', 'Unanswered (' ~ unanswered_list|length ~ ')'),
+    ('certificates', 'bi-file-earmark-check', 'Certificates (' ~ certs_list|length ~ ')'),
+    ('fees', 'bi-wallet2', 'Fees'),
+    ('students', 'bi-people', 'Students'),
+    ('timetables', 'bi-calendar3-week', 'Timetables'),
+    ('exams', 'bi-journal-check', 'Exams'),
+    ('announcements', 'bi-megaphone', 'Announcements'),
+    ('hostel', 'bi-building', 'Hostel Rules'),
+    ('calendar', 'bi-calendar-event', 'Calendar'),
+    ('support', 'bi-headset', 'Support Info'),
+    ('feedback', 'bi-chat-heart', 'Feedback')
+  ] %}
+  {% for tid, icon, label in tabs %}
+  <a href="{{ url_for('admin_dashboard', tab=tid) }}" class="nav-link {% if active_tab == tid %}active{% endif %}">
+    <i class="bi {{ icon }}"></i><span>{{ label }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<!-- ==================== OVERVIEW & CHARTS ==================== -->
+{% if active_tab == 'overview' %}
+<div class="row g-4 mb-4">
+  <div class="col-lg-8">
+    <div class="cc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Chatbot Usage (Last 7 Days)</h2>
+      <div style="height:260px;"><canvas id="chartDailyUsage"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="cc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Certificate Request Status</h2>
+      <div style="height:260px;"><canvas id="chartCertificates"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="cc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Popular Question Categories</h2>
+      <div style="height:250px;"><canvas id="chartCategories"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="cc-card p-4 h-100">
+      <h2 class="h6 fw-bold mb-3">Students by Department</h2>
+      <div style="height:250px;"><canvas id="chartDepartments"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="cc-card p-4">
+  <h2 class="h6 fw-bold mb-3"><i class="bi bi-fire text-danger me-1"></i>Most Frequently Asked Questions</h2>
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead><tr><th>Question</th><th>Category</th><th>Hits</th></tr></thead>
+      <tbody>
+        {% for f in top_faqs %}
+        <tr>
+          <td class="fw-semibold">{{ f.question_en }}</td>
+          <td><span class="badge bg-purple-subtle">{{ f.category }}</span></td>
+          <td><span class="badge bg-primary rounded-pill">{{ f.hit_count }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== FAQs CRUD ==================== -->
+{% elif active_tab == 'faqs' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Add New Bilingual FAQ (English + Telugu)</h2>
+  <form method="POST" action="{{ url_for('admin_save_faq') }}" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold">Category</label>
+      <input type="text" name="category" class="form-control form-control-sm" placeholder="Fees, Exams, Library..." required>
+    </div>
+    <div class="col-md-5">
+      <label class="form-label small fw-semibold">Keywords (comma-separated)</label>
+      <input type="text" name="keywords" class="form-control form-control-sm" placeholder="library,timing,books,లైబ్రరీ">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small fw-semibold">Department</label>
+      <input type="text" name="department" class="form-control form-control-sm" value="Administration Office">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Question (English) *</label>
+      <input type="text" name="question_en" class="form-control form-control-sm" required>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Question (Telugu)</label>
+      <input type="text" name="question_te" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Answer (English) *</label>
+      <textarea name="answer_en" class="form-control form-control-sm" rows="3" required></textarea>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label small fw-semibold">Answer (Telugu)</label>
+      <textarea name="answer_te" class="form-control form-control-sm" rows="3"></textarea>
+    </div>
+    <div class="col-12">
+      <button type="submit" class="btn btn-cc-primary btn-sm"><i class="bi bi-plus-circle me-1"></i>Add FAQ</button>
+    </div>
+  </form>
+</div>
+
+<div class="cc-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead><tr><th>Category</th><th>Question (EN / TE)</th><th>Hits</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for f in faqs %}
+        <tr>
+          <td><span class="badge bg-purple-subtle">{{ f.category }}</span></td>
+          <td>
+            <div class="fw-semibold small">{{ f.question_en }}</div>
+            {% if f.question_te %}<div class="small cc-muted">{{ f.question_te }}</div>{% endif %}
+          </td>
+          <td>{{ f.hit_count }}</td>
+          <td class="text-nowrap">
+            <button class="btn btn-sm btn-cc-outline py-0 px-2" data-bs-toggle="modal" data-bs-target="#editFaq{{ f.id }}">Edit</button>
+            <form method="POST" action="{{ url_for('admin_delete_faq', faq_id=f.id) }}" class="d-inline" onsubmit="return confirm('Delete this FAQ?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button>
+            </form>
+            <!-- Edit Modal -->
+            <div class="modal fade" id="editFaq{{ f.id }}" tabindex="-1">
+              <div class="modal-dialog modal-lg"><div class="modal-content">
+                <form method="POST" action="{{ url_for('admin_save_faq') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="id" value="{{ f.id }}">
+                  <div class="modal-header"><h5 class="modal-title h6 fw-bold">Edit FAQ #{{ f.id }}</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+                  <div class="modal-body row g-2">
+                    <div class="col-md-4"><label class="form-label small">Category</label><input name="category" class="form-control form-control-sm" value="{{ f.category }}" required></div>
+                    <div class="col-md-8"><label class="form-label small">Keywords</label><input name="keywords" class="form-control form-control-sm" value="{{ f.keywords }}"></div>
+                    <div class="col-12"><label class="form-label small">Question (EN)</label><input name="question_en" class="form-control form-control-sm" value="{{ f.question_en }}" required></div>
+                    <div class="col-12"><label class="form-label small">Answer (EN)</label><textarea name="answer_en" class="form-control form-control-sm" rows="3" required>{{ f.answer_en }}</textarea></div>
+                    <div class="col-12"><label class="form-label small">Question (TE)</label><input name="question_te" class="form-control form-control-sm" value="{{ f.question_te or '' }}"></div>
+                    <div class="col-12"><label class="form-label small">Answer (TE)</label><textarea name="answer_te" class="form-control form-control-sm" rows="3">{{ f.answer_te or '' }}</textarea></div>
+                    <div class="col-12"><label class="form-label small">Department</label><input name="department" class="form-control form-control-sm" value="{{ f.department }}"></div>
+                  </div>
+                  <div class="modal-footer"><button type="submit" class="btn btn-cc-primary btn-sm">Save Changes</button></div>
+                </form>
+              </div></div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== UNANSWERED QUESTIONS ==================== -->
+{% elif active_tab == 'unanswered' %}
+<div class="cc-card p-4">
+  <h2 class="h6 fw-bold mb-3"><i class="bi bi-exclamation-diamond text-warning me-1"></i>Unanswered Chatbot Questions</h2>
+  <p class="small cc-muted">Convert any unanswered student question into a verified FAQ so the chatbot answers it next time!</p>
+  {% for u in unanswered_list %}
+  <div class="p-3 rounded-3 border cc-surface-soft mb-3">
+    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+      <div>
+        <div class="fw-bold">"{{ u.user_message }}"</div>
+        <div class="small cc-muted">Asked by: {{ u.full_name or 'Guest' }} • {{ u.created_at[:16] }} • Confidence: {{ u.confidence }}</div>
+      </div>
+      <span class="badge bg-danger-subtle text-danger">{{ u.language.upper() }}</span>
+    </div>
+    <form method="POST" action="{{ url_for('admin_save_faq') }}" class="row g-2 mt-1">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="resolve_chat_id" value="{{ u.id }}">
+      <input type="hidden" name="question_en" value="{{ u.user_message }}">
+      <div class="col-md-3"><input name="category" class="form-control form-control-sm" placeholder="Category (e.g. Hostel)" required></div>
+      <div class="col-md-3"><input name="keywords" class="form-control form-control-sm" placeholder="Keywords (comma separated)" required></div>
+      <div class="col-md-4"><input name="answer_en" class="form-control form-control-sm" placeholder="Verified official answer..." required></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-cc-purple w-100">Publish FAQ</button></div>
+    </form>
+  </div>
+  {% else %}
+  <div class="text-center cc-muted py-4">🎉 All chatbot questions have been answered!</div>
+  {% endfor %}
+</div>
+
+<!-- ==================== CERTIFICATES REVIEW ==================== -->
+{% elif active_tab == 'certificates' %}
+<div class="cc-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead><tr><th>Tracking ID</th><th>Student</th><th>Certificate & Purpose</th><th>Status & Review Action</th></tr></thead>
+      <tbody>
+        {% for c in certs_list %}
+        <tr>
+          <td><code>{{ c.tracking_code }}</code><div class="small cc-muted">{{ c.requested_at[:10] | fmt_date }}</div></td>
+          <td><div class="fw-semibold small">{{ c.full_name }}</div><div class="cc-muted" style="font-size:0.74rem;">{{ c.roll_number }} • {{ c.department }}</div></td>
+          <td><div class="fw-semibold small">{{ c.certificate_type }}</div><div class="small cc-muted">{{ c.purpose }}</div></td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_update_certificate', cert_id=c.id) }}" class="d-flex flex-wrap gap-1 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <select name="status" class="form-select form-select-sm" style="width:115px;">
+                {% for st in ['Pending', 'Approved', 'Ready', 'Rejected'] %}
+                <option value="{{ st }}" {% if c.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <input type="text" name="admin_remarks" class="form-control form-control-sm" style="width:190px;" value="{{ c.admin_remarks or '' }}" placeholder="Remarks...">
+              <button type="submit" class="btn btn-sm btn-cc-primary">Update</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== FEES MANAGEMENT ==================== -->
+{% elif active_tab == 'fees' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Assign New Fee Record</h2>
+  <form method="POST" action="{{ url_for('admin_add_fee') }}" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3">
+      <select name="student_id" class="form-select form-select-sm" required>
+        {% for s in students %}<option value="{{ s.id }}">{{ s.roll_number }} — {{ s.full_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3"><input name="fee_type" class="form-control form-control-sm" placeholder="Fee Type (e.g., Exam Fee)" required></div>
+    <div class="col-md-1"><input name="semester" type="number" class="form-control form-control-sm" value="1" min="1" max="8"></div>
+    <div class="col-md-2"><input name="amount" type="number" class="form-control form-control-sm" placeholder="Amount ₹" required></div>
+    <div class="col-md-2"><input name="due_date" type="date" class="form-control form-control-sm" value="{{ today_iso }}" required></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-cc-primary w-100">Add</button></div>
+  </form>
+</div>
+
+<div class="cc-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead><tr><th>Student</th><th>Fee Type</th><th>Amount</th><th>Update Deadline / Status</th></tr></thead>
+      <tbody>
+        {% for f in fees_list %}
+        <tr>
+          <td><div class="fw-semibold small">{{ f.full_name }}</div><code>{{ f.roll_number }}</code></td>
+          <td>{{ f.fee_type }} (Sem {{ f.semester }})</td>
+          <td>₹{{ "{:,.0f}".format(f.amount) }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_update_fee') }}" class="d-flex flex-wrap gap-1 align-items-center">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="id" value="{{ f.id }}">
+              <input type="date" name="due_date" class="form-control form-control-sm" style="width:140px;" value="{{ f.due_date }}">
+              <input type="number" name="paid_amount" class="form-control form-control-sm" style="width:95px;" value="{{ f.paid_amount|int }}">
+              <select name="status" class="form-select form-select-sm" style="width:105px;">
+                {% for st in ['Pending', 'Partial', 'Paid', 'Overdue'] %}
+                <option value="{{ st }}" {% if f.status == st %}selected{% endif %}>{{ st }}</option>
+                {% endfor %}
+              </select>
+              <button class="btn btn-sm btn-cc-purple">Save</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== STUDENTS ==================== -->
+{% elif active_tab == 'students' %}
+<div class="cc-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead><tr><th>Roll No</th><th>Name</th><th>Email</th><th>Department</th><th>Sem/Sec</th><th>Hostel</th></tr></thead>
+      <tbody>
+        {% for s in students %}
+        <tr>
+          <td><code>{{ s.roll_number }}</code></td>
+          <td class="fw-semibold">{{ s.full_name }}</td>
+          <td class="small">{{ s.email }}</td>
+          <td class="small">{{ s.department }}</td>
+          <td>Sem {{ s.semester }} / {{ s.section }}</td>
+          <td>{% if s.hostel_resident %}<span class="badge bg-purple-subtle">{{ s.room_number or 'Yes' }}</span>{% else %}<span class="small cc-muted">Day Scholar</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ==================== TIMETABLES ==================== -->
+{% elif active_tab == 'timetables' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Add Timetable Period</h2>
+  <form method="POST" action="{{ url_for('admin_add_timetable') }}" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3"><select name="department" class="form-select form-select-sm">{% for d in departments %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><input name="semester" type="number" class="form-control form-control-sm" value="1" min="1" max="8"></div>
+    <div class="col-md-1"><input name="section" class="form-control form-control-sm" value="A" placeholder="Sec"></div>
+    <div class="col-md-2"><select name="day_of_week" class="form-select form-select-sm">{% for d in days_order %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><input name="period_number" type="number" class="form-control form-control-sm" value="1" min="1" max="8"></div>
+    <div class="col-md-2"><input name="start_time" class="form-control form-control-sm" value="09:15 AM"></div>
+    <div class="col-md-2"><input name="end_time" class="form-control form-control-sm" value="10:05 AM"></div>
+    <div class="col-md-4"><input name="subject" class="form-control form-control-sm" placeholder="Subject" required></div>
+    <div class="col-md-3"><input name="faculty" class="form-control form-control-sm" placeholder="Faculty Name" required></div>
+    <div class="col-md-3"><input name="room" class="form-control form-control-sm" placeholder="Room (e.g. C-201)" required></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-cc-primary w-100">Add Period</button></div>
+  </form>
+</div>
+<div class="cc-card overflow-hidden"><div class="table-responsive"><table class="table cc-table">
+  <thead><tr><th>Dept / Sem / Sec</th><th>Day</th><th>Period</th><th>Subject</th><th>Faculty / Room</th><th></th></tr></thead>
+  <tbody>
+    {% for t in timetables %}
+    <tr>
+      <td class="small">{{ t.department }} (S{{ t.semester }}-{{ t.section }})</td>
+      <td>{{ t.day_of_week }}</td>
+      <td class="small">P{{ t.period_number }} ({{ t.start_time }})</td>
+      <td class="fw-semibold small">{{ t.subject }}</td>
+      <td class="small cc-muted">{{ t.faculty }} • {{ t.room }}</td>
+      <td><form method="POST" action="{{ url_for('admin_delete_timetable', tt_id=t.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger py-0 px-2">×</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+
+<!-- ==================== EXAMS ==================== -->
+{% elif active_tab == 'exams' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Add Examination Entry</h2>
+  <form method="POST" action="{{ url_for('admin_add_exam') }}" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3"><select name="department" class="form-select form-select-sm">{% for d in departments %}<option value="{{ d }}">{{ d }}</option>{% endfor %}</select></div>
+    <div class="col-md-1"><input name="semester" type="number" class="form-control form-control-sm" value="1"></div>
+    <div class="col-md-2"><input name="exam_type" class="form-control form-control-sm" value="Semester End Exam"></div>
+    <div class="col-md-2"><input name="subject_code" class="form-control form-control-sm" placeholder="DS109" required></div>
+    <div class="col-md-4"><input name="subject_name" class="form-control form-control-sm" placeholder="Subject Name" required></div>
+    <div class="col-md-3"><input name="exam_date" type="date" class="form-control form-control-sm" value="{{ today_iso }}" required></div>
+    <div class="col-md-2"><input name="start_time" class="form-control form-control-sm" value="10:00 AM"></div>
+    <div class="col-md-2"><input name="end_time" class="form-control form-control-sm" value="01:00 PM"></div>
+    <div class="col-md-3"><input name="room" class="form-control form-control-sm" placeholder="Hall" required></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-cc-primary w-100">Add Exam</button></div>
+  </form>
+</div>
+<div class="cc-card overflow-hidden"><div class="table-responsive"><table class="table cc-table">
+  <thead><tr><th>Date</th><th>Code</th><th>Subject</th><th>Dept</th><th>Room</th><th></th></tr></thead>
+  <tbody>
+    {% for e in exams_list %}
+    <tr>
+      <td class="fw-semibold">{{ e.exam_date | fmt_date }}</td>
+      <td><code>{{ e.subject_code }}</code></td>
+      <td>{{ e.subject_name }}</td>
+      <td class="small">{{ e.department }} (S{{ e.semester }})</td>
+      <td class="small">{{ e.room }}</td>
+      <td><form method="POST" action="{{ url_for('admin_delete_exam', exam_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger py-0 px-2">×</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+
+<!-- ==================== ANNOUNCEMENTS ==================== -->
+{% elif active_tab == 'announcements' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Publish Announcement</h2>
+  <form method="POST" action="{{ url_for('admin_save_announcement') }}" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-5"><input name="title" class="form-control form-control-sm" placeholder="Announcement Title" required></div>
+    <div class="col-md-3"><input name="category" class="form-control form-control-sm" value="General" placeholder="Category"></div>
+    <div class="col-md-2"><select name="priority" class="form-select form-select-sm"><option>Normal</option><option>High</option><option>Low</option></select></div>
+    <div class="col-md-2 d-flex align-items-center"><div class="form-check"><input type="checkbox" name="pinned" value="1" class="form-check-input" id="pinChk"><label for="pinChk" class="form-check-label small">Pin Top</label></div></div>
+    <div class="col-md-10"><textarea name="content" class="form-control form-control-sm" rows="2" placeholder="Details..." required></textarea></div>
+    <div class="col-md-2 d-grid"><button class="btn btn-sm btn-cc-primary">Publish</button></div>
+  </form>
+</div>
+<div class="cc-card overflow-hidden"><div class="table-responsive"><table class="table cc-table">
+  <thead><tr><th>Title</th><th>Category</th><th>Priority</th><th></th></tr></thead>
+  <tbody>
+    {% for a in announcements_list %}
+    <tr>
+      <td><div class="fw-semibold">{{ a.title }}</div><div class="small cc-muted">{{ a.content }}</div></td>
+      <td><span class="badge bg-purple-subtle">{{ a.category }}</span></td>
+      <td>{{ a.priority }}</td>
+      <td><form method="POST" action="{{ url_for('admin_delete_announcement', ann_id=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+
+<!-- ==================== HOSTEL RULES ==================== -->
+{% elif active_tab == 'hostel' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Add Hostel Rule</h2>
+  <form method="POST" action="{{ url_for('admin_save_hostel_rule') }}" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-3"><input name="category" class="form-control form-control-sm" placeholder="Category" value="Discipline & Safety" required></div>
+    <div class="col-md-4"><input name="rule_title" class="form-control form-control-sm" placeholder="Rule Title" required></div>
+    <div class="col-md-2"><select name="severity" class="form-select form-select-sm"><option>Standard</option><option>Important</option><option>Strict</option></select></div>
+    <div class="col-md-3"><input name="applies_to" class="form-control form-control-sm" value="All Hostels"></div>
+    <div class="col-md-10"><textarea name="rule_description" class="form-control form-control-sm" rows="2" placeholder="Rule details..." required></textarea></div>
+    <div class="col-md-2 d-grid"><button class="btn btn-sm btn-cc-primary">Add Rule</button></div>
+  </form>
+</div>
+<div class="cc-card overflow-hidden"><div class="table-responsive"><table class="table cc-table">
+  <thead><tr><th>Category</th><th>Rule</th><th>Severity</th><th></th></tr></thead>
+  <tbody>
+    {% for r in hostel_list %}
+    <tr>
+      <td><span class="badge bg-purple-subtle">{{ r.category }}</span></td>
+      <td><div class="fw-semibold">{{ r.rule_title }}</div><div class="small cc-muted">{{ r.rule_description }}</div></td>
+      <td>{{ r.severity }}</td>
+      <td><form method="POST" action="{{ url_for('admin_delete_hostel_rule', rule_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+
+<!-- ==================== CALENDAR ==================== -->
+{% elif active_tab == 'calendar' %}
+<div class="cc-card p-4 mb-4">
+  <h2 class="h6 fw-bold mb-3">Add Academic Calendar Event / Holiday</h2>
+  <form method="POST" action="{{ url_for('admin_add_calendar') }}" class="row g-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="col-md-4"><input name="title" class="form-control form-control-sm" placeholder="Event / Holiday Title" required></div>
+    <div class="col-md-2"><select name="event_type" class="form-select form-select-sm"><option>Holiday</option><option>Exam</option><option>Deadline</option><option>Event</option><option>Academic</option></select></div>
+    <div class="col-md-2"><input name="start_date" type="date" class="form-control form-control-sm" value="{{ today_iso }}" required></div>
+    <div class="col-md-2"><input name="end_date" type="date" class="form-control form-control-sm" value="{{ today_iso }}"></div>
+    <div class="col-md-2"><button class="btn btn-sm btn-cc-primary w-100">Add Event</button></div>
+    <div class="col-12"><input name="description" class="form-control form-control-sm" placeholder="Short description..."></div>
+  </form>
+</div>
+<div class="cc-card overflow-hidden"><div class="table-responsive"><table class="table cc-table">
+  <thead><tr><th>Title</th><th>Type</th><th>Dates</th><th></th></tr></thead>
+  <tbody>
+    {% for e in calendar_list %}
+    <tr>
+      <td><div class="fw-semibold">{{ e.title }}</div><div class="small cc-muted">{{ e.description }}</div></td>
+      <td><span class="badge bg-purple-subtle">{{ e.event_type }}</span></td>
+      <td class="small">{{ e.start_date | fmt_date }}</td>
+      <td><form method="POST" action="{{ url_for('admin_delete_calendar', cal_id=e.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="btn btn-sm btn-outline-danger py-0 px-2">Delete</button></form></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div></div>
+
+<!-- ==================== SUPPORT INFO ==================== -->
+{% elif active_tab == 'support' %}
+<div class="cc-card p-4">
+  <h2 class="h6 fw-bold mb-3">Manage Student Support Directory</h2>
+  {% for d in support_list %}
+  <form method="POST" action="{{ url_for('admin_save_support') }}" class="row g-2 align-items-center border-bottom py-2">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="id" value="{{ d.id }}">
+    <div class="col-md-2 fw-bold small">{{ d.department_name }}</div>
+    <div class="col-md-2"><input name="contact_person" class="form-control form-control-sm" value="{{ d.contact_person }}"></div>
+    <div class="col-md-2"><input name="phone" class="form-control form-control-sm" value="{{ d.phone }}"></div>
+    <div class="col-md-2"><input name="email" class="form-control form-control-sm" value="{{ d.email }}"></div>
+    <div class="col-md-2"><input name="office_location" class="form-control form-control-sm" value="{{ d.office_location }}"></div>
+    <div class="col-md-1"><input name="timings" class="form-control form-control-sm" value="{{ d.timings }}" title="{{ d.timings }}"></div>
+    <div class="col-md-1"><button class="btn btn-sm btn-cc-purple w-100">Save</button></div>
+  </form>
+  {% endfor %}
+</div>
+
+<!-- ==================== FEEDBACK ==================== -->
+{% elif active_tab == 'feedback' %}
+<div class="cc-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="table cc-table">
+      <thead><tr><th>Student</th><th>Category</th><th>Rating</th><th>Message</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for fb in feedback_list %}
+        <tr>
+          <td class="fw-semibold small">{{ fb.student_name }}</td>
+          <td><span class="badge bg-purple-subtle">{{ fb.category }}</span></td>
+          <td>{{ '⭐' * fb.rating }}</td>
+          <td class="small">{{ fb.message }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('admin_update_feedback', fb_id=fb.id) }}" class="d-flex gap-1">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <select name="status" class="form-select form-select-sm" style="width:105px;">
+                {% for st in ['New', 'Reviewed', 'Resolved'] %}<option value="{{ st }}" {% if fb.status == st %}selected{% endif %}>{{ st }}</option>{% endfor %}
+              </select>
+              <button class="btn btn-sm btn-cc-outline">Set</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if active_tab == 'overview' %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/admin_charts.js') }}"></script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block page_title %}Error {{ code }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+  <div class="col-md-6 text-center">
+    <div class="cc-card p-5">
+      <div class="display-3 fw-bold text-gradient mb-2">{{ code }}</div>
+      <h2 class="h4 fw-bold mb-2">{{ title }}</h2>
+      <p class="cc-muted mb-4">{{ message }}</p>
+      <a href="{{ url_for('index') }}" class="btn btn-cc-primary">
+        <i class="bi bi-house-door me-1"></i> Back to Home
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}
